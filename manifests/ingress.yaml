@@ -1,0 +1,44 @@
+# The site's only Ingress, for the F5 NGINX Ingress Controller (installed with
+# cluster/nginx-ingress-values.yaml in the backend repo).
+#
+#   browser -> AWS load balancer (HTTPS, ACM certificate)
+#           -> NGINX Ingress Controller -> this Ingress -> frontend Service
+#           -> frontend nginx: serves the React build, and proxies /api/ to
+#              the backend Service (see nginx.conf)
+#
+# The backend has no Ingress of its own: the controller allows only one
+# Ingress per host name, and this one covers both.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+  annotations:
+    # TLS ends at the AWS load balancer, which sends X-Forwarded-Proto. This
+    # redirects any request that arrived over plain HTTP to HTTPS.
+    nginx.org/redirect-to-https: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    # With and without www: both serve the same site.
+    - host: sayeddanishkazi.co.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
+    - host: www.sayeddanishkazi.co.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
