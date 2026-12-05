@@ -1,0 +1,60 @@
+# The website, for the AWS Load Balancer Controller (class "alb").
+#
+#   browser -> ALB (HTTPS, ACM certificate; HTTP redirected to HTTPS)
+#           -> frontend pods directly (target-type: ip) -> React build
+#
+# The React app then calls the API at https://api.sayeddanish.co.in, which
+# the backend repo's Ingress routes to the backend. Both Ingresses use the same
+# group.name, so they share ONE ALB; settings for the whole ALB (scheme,
+# listen-ports) must match in both.
+#
+# Needs the AWS Load Balancer Controller installed once in the cluster
+# (helm chart eks/aws-load-balancer-controller), plus public subnets tagged
+# kubernetes.io/role/elb = 1.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+  annotations:
+    # Public ALB. "internal" would make it reachable only inside the VPC/VPN.
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    # Send traffic straight to pod IPs instead of through node ports.
+    alb.ingress.kubernetes.io/target-type: ip
+    # Listen on both ports; anything on 80 is redirected to 443.
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # The controller finds the ACM certificate in us-east-1 that covers the host
+    # names below, so no ARN is needed here. To pin a specific one instead:
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:983272048314:certificate/<id>
+    # nginx answers / with index.html, so it works as the health check.
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    # Ingresses with the same group name share one ALB. The backend's Ingress
+    # (api.sayeddanish.co.in) uses it too; without it, each would create
+    # (and bill) its own ALB.
+    alb.ingress.kubernetes.io/group.name: sayeddanishkazi
+spec:
+  ingressClassName: alb
+  rules:
+    # With and without www: both serve the same site.
+    - host: sayeddanish.co.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
+    - host: www.sayeddanish.co.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  name: http
