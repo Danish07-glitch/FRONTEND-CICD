@@ -1,13 +1,12 @@
-# The site's only Ingress, for the AWS Load Balancer Controller (class "alb").
-# The controller creates one AWS Application Load Balancer (ALB) for it.
+# The website, for the AWS Load Balancer Controller (class "alb").
 #
 #   browser -> ALB (HTTPS, ACM certificate; HTTP redirected to HTTPS)
-#           -> frontend pods directly (target-type: ip)
-#           -> frontend nginx: serves the React build, and proxies /api/ to
-#              the backend Service (see nginx.conf)
+#           -> frontend pods directly (target-type: ip) -> React build
 #
-# The backend has no Ingress of its own: this one covers both host names, and
-# the frontend's nginx forwards /api/ inside the cluster.
+# The React app then calls the API at https://api.sayeddanishkazi.co.in, which
+# the backend repo's Ingress routes to the backend. Both Ingresses use the same
+# group.name, so they share ONE ALB; settings for the whole ALB (scheme,
+# listen-ports) must match in both.
 #
 # Needs the AWS Load Balancer Controller installed once in the cluster
 # (helm chart eks/aws-load-balancer-controller), plus public subnets tagged
@@ -31,9 +30,9 @@ metadata:
     # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:983272048314:certificate/<id>
     # nginx answers / with index.html, so it works as the health check.
     alb.ingress.kubernetes.io/healthcheck-path: /
-    # Ingresses with the same group name share one ALB. With only this one
-    # Ingress it changes nothing, but a later Ingress can join instead of
-    # creating (and paying for) a second ALB.
+    # Ingresses with the same group name share one ALB. The backend's Ingress
+    # (api.sayeddanishkazi.co.in) uses it too; without it, each would create
+    # (and bill) its own ALB.
     alb.ingress.kubernetes.io/group.name: sayeddanishkazi
 spec:
   ingressClassName: alb

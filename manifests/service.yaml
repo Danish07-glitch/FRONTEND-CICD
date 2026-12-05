@@ -6,8 +6,8 @@ metadata:
     app: frontend
 spec:
   # Internal only: the ALB from manifests/ingress.yaml sends site traffic to
-  # the pods behind this Service. The frontend's nginx then proxies /api/ on to the
-  # backend Service (backend:8000), so browsers never call the backend directly.
+  # the pods behind this Service. The browser calls the API separately, at
+  # https://api.sayeddanishkazi.co.in (the backend repo's Ingress).
   type: ClusterIP
   selector:
     app: frontend
