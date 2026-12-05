@@ -5,7 +5,10 @@ metadata:
   labels:
     app: frontend
 spec:
-  replicas: 2
+  # One replica: the cluster runs on a single t3.small (max 11 pods) shared with
+  # the backend, system pods and the AWS Load Balancer Controller. A second
+  # replica on the same node adds no resilience and can leave pods Pending.
+  replicas: 1
   selector:
     matchLabels:
       app: frontend
