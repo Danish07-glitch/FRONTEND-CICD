@@ -1,13 +1,17 @@
-# The site's only Ingress, for the F5 NGINX Ingress Controller (installed with
-# cluster/nginx-ingress-values.yaml in the backend repo).
+# The site's only Ingress, for the AWS Load Balancer Controller (class "alb").
+# The controller creates one AWS Application Load Balancer (ALB) for it.
 #
-#   browser -> AWS load balancer (HTTPS, ACM certificate)
-#           -> NGINX Ingress Controller -> this Ingress -> frontend Service
+#   browser -> ALB (HTTPS, ACM certificate; HTTP redirected to HTTPS)
+#           -> frontend pods directly (target-type: ip)
 #           -> frontend nginx: serves the React build, and proxies /api/ to
 #              the backend Service (see nginx.conf)
 #
-# The backend has no Ingress of its own: the controller allows only one
-# Ingress per host name, and this one covers both.
+# The backend has no Ingress of its own: this one covers both host names, and
+# the frontend's nginx forwards /api/ inside the cluster.
+#
+# Needs the AWS Load Balancer Controller installed once in the cluster
+# (helm chart eks/aws-load-balancer-controller), plus public subnets tagged
+# kubernetes.io/role/elb = 1.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -15,11 +19,24 @@ metadata:
   labels:
     app: frontend
   annotations:
-    # TLS ends at the AWS load balancer, which sends X-Forwarded-Proto. This
-    # redirects any request that arrived over plain HTTP to HTTPS.
-    nginx.org/redirect-to-https: "true"
+    # Public ALB. "internal" would make it reachable only inside the VPC/VPN.
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    # Send traffic straight to pod IPs instead of through node ports.
+    alb.ingress.kubernetes.io/target-type: ip
+    # Listen on both ports; anything on 80 is redirected to 443.
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    # The controller finds the ACM certificate in us-east-1 that covers the host
+    # names below, so no ARN is needed here. To pin a specific one instead:
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:983272048314:certificate/<id>
+    # nginx answers / with index.html, so it works as the health check.
+    alb.ingress.kubernetes.io/healthcheck-path: /
+    # Ingresses with the same group name share one ALB. With only this one
+    # Ingress it changes nothing, but a later Ingress can join instead of
+    # creating (and paying for) a second ALB.
+    alb.ingress.kubernetes.io/group.name: sayeddanishkazi
 spec:
-  ingressClassName: nginx
+  ingressClassName: alb
   rules:
     # With and without www: both serve the same site.
     - host: sayeddanishkazi.co.in
