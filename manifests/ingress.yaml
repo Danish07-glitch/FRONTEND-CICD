@@ -3,7 +3,7 @@
 #   browser -> ALB (HTTPS, ACM certificate; HTTP redirected to HTTPS)
 #           -> frontend pods directly (target-type: ip) -> React build
 #
-# The React app then calls the API at https://api.sayeddanishkazi.co.in, which
+# The React app then calls the API at https://api.sayeddanish.co.in, which
 # the backend repo's Ingress routes to the backend. Both Ingresses use the same
 # group.name, so they share ONE ALB; settings for the whole ALB (scheme,
 # listen-ports) must match in both.
@@ -31,14 +31,14 @@ metadata:
     # nginx answers / with index.html, so it works as the health check.
     alb.ingress.kubernetes.io/healthcheck-path: /
     # Ingresses with the same group name share one ALB. The backend's Ingress
-    # (api.sayeddanishkazi.co.in) uses it too; without it, each would create
+    # (api.sayeddanish.co.in) uses it too; without it, each would create
     # (and bill) its own ALB.
     alb.ingress.kubernetes.io/group.name: sayeddanishkazi
 spec:
   ingressClassName: alb
   rules:
     # With and without www: both serve the same site.
-    - host: sayeddanishkazi.co.in
+    - host: sayeddanish.co.in
       http:
         paths:
           - path: /
@@ -48,7 +48,7 @@ spec:
                 name: frontend
                 port:
                   name: http
-    - host: www.sayeddanishkazi.co.in
+    - host: www.sayeddanish.co.in
       http:
         paths:
           - path: /
